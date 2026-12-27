@@ -7,7 +7,7 @@ set -euo pipefail
 IMAGE_REF="319b38851148475f0502cc14a71fb91373a7b542"
 CRYPTO_REF="39123057409c41a853b4007c77372d346eeff56d"
 
-git -C "$LENOLANG_ROOT" fetch --depth 1 origin "$IMAGE_REF"
+git -C "$LENOLANG_ROOT" fetch origin "$IMAGE_REF"
 git -C "$LENOLANG_ROOT" archive FETCH_HEAD \
   build/leno_module/LenoImage/lib/image_scale.leno \
   build/leno_module/LenoImage/lib/image_geom.leno | tar -x -C "$LENOLANG_ROOT"
@@ -16,7 +16,7 @@ IMAGE_LIB="$LENOLANG_ROOT/build/leno_module/LenoImage/lib"
 cp "$IMAGE_LIB/image_scale.leno" "$IMAGE_LIB/image_scale_macos.leno"
 cp "$IMAGE_LIB/image_geom.leno" "$IMAGE_LIB/image_geom_macos.leno"
 
-git -C "$LENOLANG_ROOT" fetch --depth 1 origin "$CRYPTO_REF"
+git -C "$LENOLANG_ROOT" fetch origin "$CRYPTO_REF"
 git -C "$LENOLANG_ROOT" archive FETCH_HEAD build/leno_module/LenoCrypto/lib | tar -x -C "$LENOLANG_ROOT"
 
 python3 - "$LENOLANG_ROOT" <<'PY'

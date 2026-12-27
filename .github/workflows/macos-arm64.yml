@@ -39,55 +39,93 @@ jobs:
           git -C "$RUNNER_TEMP/LenoLang" checkout ee9b9206bbb18e5f9393cb0a820cadd384e934e8
           git -C "$RUNNER_TEMP/LenoLang" rev-parse HEAD
 
+      - name: Restore universal LenoLang compiler cache
+        id: leno-compiler-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/LenoLang/build/leno
+            ${{ runner.temp }}/LenoLang/build/leno-x86_64
+            ${{ runner.temp }}/LenoLang/build/leno-arm64
+          key: lenolang-ee9b-macos-15-intel-universal-compiler-v1
+
       - name: Build universal LenoLang compiler for host and ARM64
         working-directory: ${{ runner.temp }}/LenoLang
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("build.sh")
-          source = p.read_text()
-          old = 'ARCH="$(uname -m 2>/dev/null || echo x86_64)"'
-          new = 'ARCH="${LENO_TARGET_ARCH:-$(uname -m 2>/dev/null || echo x86_64)}"'
-          if old not in source:
-              raise SystemExit("Could not find the macOS architecture selector in LenoLang build.sh")
-          p.write_text(source.replace(old, new, 1))
-          PY
-
-          # Build the Intel slice for the packer host.
-          CC=clang CFLAGS="-arch x86_64 -mmacosx-version-min=11.0" LENO_TARGET_ARCH=x86_64 ./build.sh
-          cp build/leno build/leno-x86_64
-
-          # Cross-compile the Apple Silicon slice using LenoLang's ARM64 FFI backend.
-          CC=clang CFLAGS="-arch arm64 -mmacosx-version-min=11.0" LENO_TARGET_ARCH=arm64 ./build.sh
-          cp build/leno build/leno-arm64
-
-          file build/leno-x86_64 build/leno-arm64
-          lipo -verify_arch x86_64 build/leno-x86_64
-          lipo -verify_arch arm64 build/leno-arm64
-          lipo -create build/leno-x86_64 build/leno-arm64 -output build/leno
-          lipo -verify_arch arm64 x86_64 build/leno
-          file build/leno
+          if [[ ! -x build/leno-x86_64 || ! -x build/leno-arm64 || ! -x build/leno ]]; then
+            python3 - <<'PY'
+            from pathlib import Path
+            p = Path("build.sh")
+            source = p.read_text()
+            old = 'ARCH="$(uname -m 2>/dev/null || echo x86_64)"'
+            new = 'ARCH="${LENO_TARGET_ARCH:-$(uname -m 2>/dev/null || echo x86_64)}"'
+            if old not in source:
+                raise SystemExit("Could not find the macOS architecture selector in LenoLang build.sh")
+            p.write_text(source.replace(old, new, 1))
+            PY
+            # Build the Intel slice for the packer host.
+            CC=clang CFLAGS="-arch x86_64 -mmacosx-version-min=11.0" LENO_TARGET_ARCH=x86_64 ./build.sh
+            cp build/leno build/leno-x86_64
+            # Cross-compile the Apple Silicon slice using LenoLang's ARM64 FFI backend.
+            CC=clang CFLAGS="-arch arm64 -mmacosx-version-min=11.0" LENO_TARGET_ARCH=arm64 ./build.sh
+            cp build/leno build/leno-arm64
+            lipo -create build/leno-x86_64 build/leno-arm64 -output build/leno
+          else
+            echo "Using cached universal LenoLang compiler"
+          fi
+          file build/leno-x86_64 build/leno-arm64 build/leno
+          lipo build/leno-x86_64 -verify_arch x86_64
+          lipo build/leno-arm64 -verify_arch arm64
+          lipo build/leno -verify_arch arm64 x86_64
           arch -x86_64 ./build/leno --version
+
+      - name: Save universal LenoLang compiler cache
+        if: steps.leno-compiler-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/LenoLang/build/leno
+            ${{ runner.temp }}/LenoLang/build/leno-x86_64
+            ${{ runner.temp }}/LenoLang/build/leno-arm64
+          key: lenolang-ee9b-macos-15-intel-universal-compiler-v1
+
+      - name: Restore ARM64 LenoLang VM cache
+        id: leno-vm-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/LenoLang/build/leno_vm_macos_arm64
+          key: lenolang-ee9b-macos-15-intel-arm64-vm-v1
 
       - name: Cross-build ARM64 LenoLang VM base for pack-target
         working-directory: ${{ runner.temp }}/LenoLang
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("build_vm.sh")
-          source = p.read_text()
-          old = 'ARCH="$(uname -m 2>/dev/null || echo x86_64)"'
-          new = 'ARCH="${LENO_TARGET_ARCH:-$(uname -m 2>/dev/null || echo x86_64)}"'
-          if old not in source:
-              raise SystemExit("Could not find the macOS architecture selector in build_vm.sh")
-          p.write_text(source.replace(old, new, 1))
-          PY
-          CC=clang CFLAGS="-arch arm64 -mmacosx-version-min=11.0" LENO_TARGET_ARCH=arm64 ./build_vm.sh
-          mv build/leno_vm build/leno_vm_macos_arm64
+          if [[ ! -f build/leno_vm_macos_arm64 ]]; then
+            python3 - <<'PY'
+            from pathlib import Path
+            p = Path("build_vm.sh")
+            source = p.read_text()
+            old = 'ARCH="$(uname -m 2>/dev/null || echo x86_64)"'
+            new = 'ARCH="${LENO_TARGET_ARCH:-$(uname -m 2>/dev/null || echo x86_64)}"'
+            if old not in source:
+                raise SystemExit("Could not find the macOS architecture selector in build_vm.sh")
+            p.write_text(source.replace(old, new, 1))
+            PY
+            CC=clang CFLAGS="-arch arm64 -mmacosx-version-min=11.0" LENO_TARGET_ARCH=arm64 ./build_vm.sh
+            mv build/leno_vm build/leno_vm_macos_arm64
+          else
+            echo "Using cached ARM64 LenoLang VM"
+          fi
           file build/leno_vm_macos_arm64
-          lipo -verify_arch arm64 build/leno_vm_macos_arm64
+          lipo build/leno_vm_macos_arm64 -verify_arch arm64
+
+      - name: Save ARM64 LenoLang VM cache
+        if: steps.leno-vm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/LenoLang/build/leno_vm_macos_arm64
+          key: lenolang-ee9b-macos-15-intel-arm64-vm-v1
       - name: Patch LenoLang modules for macOS
         working-directory: ${{ runner.temp }}/LenoLang
         env:
@@ -130,8 +168,8 @@ jobs:
             build/leno_module/LenoSDL3/lib/mac/SDL3_ttf.dylib \
             build/leno_module/LenoSDL3/lib/mac/sdl3_native.dylib \
             build/leno_module/LenoMusic/lib/mac/miniaudio.dylib; do
-            lipo -verify_arch arm64 x86_64 "$lib"
-            lipo -info "$lib"
+            lipo "$lib" -verify_arch arm64 x86_64
+            lipo "$lib" -info
           done
 
       - name: Static-check CLI and GUI entrypoints
@@ -210,7 +248,7 @@ jobs:
           APP_BIN="$(find "$GITHUB_WORKSPACE/dist-gui-arm64" -maxdepth 1 -type f | head -n 1)"
           test -n "$APP_BIN"
           file "$APP_BIN"
-          lipo -verify_arch arm64 "$APP_BIN"
+          lipo "$APP_BIN" -verify_arch arm64
 
       - name: Package standalone CLI for Apple Silicon
         working-directory: ${{ runner.temp }}/LenoLang
@@ -220,7 +258,7 @@ jobs:
           CLI_BIN="$(find "$GITHUB_WORKSPACE/dist-cli-arm64" -maxdepth 1 -type f | head -n 1)"
           test -n "$CLI_BIN"
           file "$CLI_BIN"
-          lipo -verify_arch arm64 "$CLI_BIN"
+          lipo "$CLI_BIN" -verify_arch arm64
 
       - name: Upload Apple Silicon GUI package
         uses: actions/upload-artifact@v4
@@ -293,15 +331,15 @@ jobs:
           test "$(uname -s)" = "Darwin"
           test "$(uname -m)" = "arm64"
           arch -arm64 ./build/leno --version
-          lipo -verify_arch arm64 build/leno
-          lipo -verify_arch arm64 build/leno_vm_macos_arm64
+          lipo build/leno -verify_arch arm64
+          lipo build/leno_vm_macos_arm64 -verify_arch arm64
           for lib in \
             build/leno_module/LenoSDL3/lib/mac/SDL3.dylib \
             build/leno_module/LenoSDL3/lib/mac/SDL3_image.dylib \
             build/leno_module/LenoSDL3/lib/mac/SDL3_ttf.dylib \
             build/leno_module/LenoSDL3/lib/mac/sdl3_native.dylib \
             build/leno_module/LenoMusic/lib/mac/miniaudio.dylib; do
-            lipo -verify_arch arm64 "$lib"
+            lipo "$lib" -verify_arch arm64
           done
 
       - name: Test SDL3 native helpers on ARM64

@@ -148,6 +148,36 @@ if 'clib sdl3_image' not in s:
     s = s.replace(anchor, bindings, 1)
 if 'use limg.Image' not in s:
     s = s.replace('import "Image" as limg', 'import "Image" as limg\nuse limg.Image', 1)
+if 'import dirs' not in s:
+    s = s.replace('import ffi', 'import ffi\nimport dirs', 1)
+
+old_loader = '''thread_local sdl3_image g_imglib = null
+func _imageLib(): sdl3_image {
+    if g_imglib == null { g_imglib = ffi.load(core.libPath("SDL3_image")) }
+    return g_imglib
+}'''
+new_loader = '''thread_local sdl3_image g_imglib = null
+func _tryImageLib(string path): sdl3_image {
+    try { return ffi.load(path) } catch e { return null }
+}
+func _needImageLib(): sdl3_image {
+    if g_imglib != null { return g_imglib }
+    string rel = core.libPath("SDL3_image")
+    Array[string] cands = []
+    cands.add(rel)
+    cands.add(dirs.join("lib", rel))
+    cands.add(dirs.join(dirs.join("build", "leno_module"), dirs.join("LenoSDL3", dirs.join("lib", rel))))
+    cands.add(core.libBare("SDL3_image"))
+    for cands to p {
+        var lib = _tryImageLib(p)
+        if lib != null { g_imglib = lib; return g_imglib }
+    }
+    throw "LenoSDL3：SDL3_image 未加载"
+}'''
+if old_loader not in s:
+    raise SystemExit("SDL3_image loader patch anchor not found")
+s = s.replace(old_loader, new_loader, 1)
+s = s.replace('_imageLib().', '_needImageLib().')
 
 old = '''export func load(string path): Ptr[u8] {
     var r = limg.decodeAutoFile(path)

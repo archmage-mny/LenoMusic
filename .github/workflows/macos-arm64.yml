@@ -38,7 +38,14 @@ jobs:
           file build/leno
           ./build/leno --version
 
-      - name: Compile and run LenoMusic CLI help
+      - name: Static-check CLI and GUI entrypoints
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno --check "$GITHUB_WORKSPACE/musicdl.leno"
+          ./build/leno --check "$GITHUB_WORKSPACE/musicdl_gui.leno"
+
+      - name: Run CLI help smoke test
         working-directory: ${{ runner.temp }}/LenoLang
         run: |
           set -euo pipefail

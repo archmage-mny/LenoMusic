@@ -33,6 +33,17 @@ jobs:
           test -x build/leno
           ./build/leno --version
 
+      - name: Patch-check macOS module fallbacks
+        working-directory: ${{ runner.temp }}/LenoLang
+        env:
+          LENOLANG_ROOT: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/scripts/patch-lenolang-macos.sh"
+          bash -n "$GITHUB_WORKSPACE/scripts/build-sdl3-native.sh"
+          bash -n "$GITHUB_WORKSPACE/scripts/build-miniaudio-macos.sh"
+          bash -n "$GITHUB_WORKSPACE/scripts/build-sdl3-macos.sh"
+
       - name: Static-check CLI and GUI entrypoints
         working-directory: ${{ runner.temp }}/LenoLang
         run: |

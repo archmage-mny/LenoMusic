@@ -16,7 +16,11 @@ OS="$(uname -s)"
 case "$OS" in
   Darwin)
     mkdir -p "$MODULE_DIR/lib/mac"
-    clang -dynamiclib -O2 -fPIC -o "$MODULE_DIR/lib/mac/sdl3_native.dylib" "$SRC" -lm
+    MACOS_ARCHS="${MACOS_ARCHS:-$(uname -m)}"
+    IFS=';' read -r -a ARCHES <<< "$MACOS_ARCHS"
+    ARCH_FLAGS=()
+    for arch in "${ARCHES[@]}"; do ARCH_FLAGS+=(-arch "$arch"); done
+    clang -dynamiclib -O2 -fPIC "${ARCH_FLAGS[@]}" -o "$MODULE_DIR/lib/mac/sdl3_native.dylib" "$SRC" -lm
     python3 - "$CORE" <<'PY'
 import pathlib, sys
 p = pathlib.Path(sys.argv[1])

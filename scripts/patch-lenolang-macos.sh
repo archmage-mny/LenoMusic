@@ -186,7 +186,7 @@ old = '''export func load(string path): Ptr[u8] {
     return _surfaceFromPixels(im.w, im.h, im.px)
 }'''
 new = '''export func load(string path): Ptr[u8] {
-    if _os() == "macos" { return _imageLib().IMG_Load(path) }
+    if _os() == "macos" { return _needImageLib().IMG_Load(path) }
     var r = limg.decodeAutoFile(path)
     if r.isErr() { return null }
     var im = r.val
@@ -204,7 +204,7 @@ old = '''export func loadTextureAuto(Ptr[u8] renderer, string path): Ptr[u8] {
 }'''
 new = '''export func loadTextureAuto(Ptr[u8] renderer, string path): Ptr[u8] {
     if _os() == "macos" {
-        Ptr[u8] tex = _imageLib().IMG_LoadTexture(renderer, path)
+        Ptr[u8] tex = _needImageLib().IMG_LoadTexture(renderer, path)
         if tex != null {
             core.lib().SDL_SetTextureScaleMode(tex, ScaleMode.LINEAR)
             core.lib().SDL_SetTextureBlendMode(tex, BlendMode.BLEND)
@@ -233,7 +233,7 @@ old = '''export func loadTextureScaled(Ptr[u8] renderer, string path, int tw, in
 new = '''export func loadTextureScaled(Ptr[u8] renderer, string path, int tw, int th): Ptr[u8] {
     if tw <= 0 or th <= 0 { return null }
     if _os() == "macos" {
-        Ptr[u8] surf = _imageLib().IMG_Load(path)
+        Ptr[u8] surf = _needImageLib().IMG_Load(path)
         if surf == null { return null }
         var im = _imageFromSurface(surf)
         core.lib().SDL_DestroySurface(surf)
@@ -257,7 +257,7 @@ s = s.replace('''export func savePNG(Ptr[u8] surface, string path): bool {
     var r = limg.encodePNGFile(_imageFromSurface(surface), path)''',
 '''export func savePNG(Ptr[u8] surface, string path): bool {
     if surface == null { return false }
-    if _os() == "macos" { return _imageLib().IMG_SavePNG(surface, path) }
+    if _os() == "macos" { return _needImageLib().IMG_SavePNG(surface, path) }
     var r = limg.encodePNGFile(_imageFromSurface(surface), path)''', 1)
 
 s = s.replace('''export func saveJPG(Ptr[u8] surface, string path, int quality): bool {
@@ -265,7 +265,7 @@ s = s.replace('''export func saveJPG(Ptr[u8] surface, string path, int quality):
     var img = _imageFromSurface(surface)''',
 '''export func saveJPG(Ptr[u8] surface, string path, int quality): bool {
     if surface == null { return false }
-    if _os() == "macos" { return _imageLib().IMG_SaveJPG(surface, path, quality) }
+    if _os() == "macos" { return _needImageLib().IMG_SaveJPG(surface, path, quality) }
     var img = _imageFromSurface(surface)''', 1)
 
 s = s.replace('''export func saveBMP(Ptr[u8] surface, string path): bool {

@@ -66,6 +66,15 @@ jobs:
             fi
           done
 
+      - name: Build and test miniaudio backend
+        working-directory: ${{ runner.temp }}/LenoLang
+        env:
+          LENOLANG_ROOT: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/scripts/build-miniaudio-macos.sh"
+          ./build/leno "$GITHUB_WORKSPACE/test/test_macos_miniaudio.leno"
+
       - name: Run macOS settings path regression
         working-directory: ${{ runner.temp }}/LenoLang
         run: |

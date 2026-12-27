@@ -57,6 +57,14 @@ jobs:
           set -euo pipefail
           bash "$GITHUB_WORKSPACE/scripts/build-sdl3-native.sh"
           ./build/leno "$RUNNER_TEMP/LenoLang/build/leno_module/LenoSDL3/test/test_sdl3_native.leno"
+          for test in bench_native_rr.leno bench_native_verts.leno; do
+            output="$(./build/leno "$RUNNER_TEMP/LenoLang/build/leno_module/LenoSDL3/test/$test")"
+            echo "$output"
+            if echo "$output" | grep -q "eq=false"; then
+              echo "Native helper output differs from the reference implementation: $test" >&2
+              exit 1
+            fi
+          done
 
       - name: Run macOS settings path regression
         working-directory: ${{ runner.temp }}/LenoLang

@@ -18,7 +18,7 @@ static float clampf(float v, float lo, float hi) {
 static int clampi(int v, int lo, int hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
-static int iround(float v) { return (int)floorf(v + 0.5f); }
+static int iround(double v) { return (int)floor(v + 0.5); }
 static void setv(L3Vertex *v, float x, float y, float r, float g, float b, float a, float u, float vv) {
     v->x=x; v->y=y; v->r=r; v->g=g; v->b=b; v->a=a; v->u=u; v->v=vv;
 }
@@ -38,19 +38,19 @@ L3_EXPORT void l3_rr_mask(void *out, int M, int lw) {
     uint32_t transparent_white = 0xFFFFFF00u;
     for (int i=0; i<N*N; ++i) dst[i] = transparent_white;
     int half = N/2;
-    float c = (float)(M + 1 + pad);
-    float fM = (float)M, fLw = (float)lw;
-    float o2=(fM+0.5f)*(fM+0.5f), i2=(fM-0.5f)*(fM-0.5f);
-    float kFull=(fM-fLw+0.5f)*(fM-fLw+0.5f);
-    float kHole=(fM-fLw-0.5f)*(fM-fLw-0.5f);
+    double c = (double)(M + 1 + pad);
+    double fM = (double)M, fLw = (double)lw;
+    double o2=(fM+0.5)*(fM+0.5), i2=(fM-0.5)*(fM-0.5);
+    double kFull=(fM-fLw+0.5)*(fM-fLw+0.5);
+    double kHole=(fM-fLw-0.5)*(fM-fLw-0.5);
     for (int py=0; py<half; ++py) {
-        float dy=fabsf((float)py+0.5f-c);
-        float qy=fmaxf(dy-1.0f,0.0f), qy2=qy*qy;
+        double dy=fabs((double)py+0.5-c);
+        double qy=fmax(dy-1.0,0.0), qy2=qy*qy;
         int my=N-1-py;
         for (int px=0; px<half; ++px) {
-            float dx=fabsf((float)px+0.5f-c);
-            float qx=fmaxf(dx-1.0f,0.0f);
-            float dd2=qx*qx+qy2;
+            double dx=fabs((double)px+0.5-c);
+            double qx=fmax(dx-1.0,0.0);
+            double dd2=qx*qx+qy2;
             if (dd2 >= o2) continue;
             int full = dd2 <= i2;
             if (lw > 0) {
@@ -59,13 +59,13 @@ L3_EXPORT void l3_rr_mask(void *out, int M, int lw) {
             }
             int a=255;
             if (!full) {
-                float d=sqrtf(dd2);
-                float cov=clampf(0.5f-(d-fM),0.0f,1.0f);
+                double d=sqrt(dd2);
+                double cov=fmax(0.0,fmin(1.0,0.5-(d-fM)));
                 if (lw > 0) {
-                    float ci=clampf(0.5f+(d-(fM-fLw)),0.0f,1.0f);
+                    double ci=fmax(0.0,fmin(1.0,0.5+(d-(fM-fLw))));
                     cov*=ci;
                 }
-                a=clampi(iround(cov*255.0f),0,255);
+                a=clampi(iround(cov*255.0),0,255);
             }
             uint32_t col=0xFFFFFF00u | (uint32_t)a;
             int mx=N-1-px;
@@ -79,9 +79,9 @@ L3_EXPORT void l3_line_tex(void *out, int W, int H) {
     if (!out || W<=0 || H<=0) return;
     uint32_t *p=(uint32_t*)out;
     for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
-        float d=fabsf((((float)x+0.5f)/(float)W-0.5f)*2.0f);
-        float cov=clampf(1.0f-d,0.0f,1.0f);
-        p[y*W+x]=0xFFFFFF00u | (uint32_t)clampi(iround(cov*255.0f),0,255);
+        double d=fabs((((double)x+0.5)/(double)W-0.5)*2.0);
+        double cov=fmax(0.0,fmin(1.0,1.0-d));
+        p[y*W+x]=0xFFFFFF00u | (uint32_t)clampi(iround(cov*255.0),0,255);
     }
 }
 
@@ -214,8 +214,8 @@ L3_EXPORT void l3_tex_batch_verts(void *verts,void *idx,const float *entries,int
     if(!verts || !idx || !entries || count<=0) return;
     L3Vertex *v=(L3Vertex*)verts; int32_t *ix=(int32_t*)idx;
     for(int k=0;k<count;++k) {
-        const float *e=entries+k*9; float dx=e[0],dy=e[1],dw=e[2],dh=e[3],alpha=e[4];
-        float u0=e[5],v0=e[6],u1=e[7],v1=e[8]; int vi=k*4;
+        const float *e=entries+k*9; double dx=e[0],dy=e[1],dw=e[2],dh=e[3],alpha=e[4];
+        double u0=e[5],v0=e[6],u1=e[7],v1=e[8]; int vi=k*4;
         setv(&v[vi],dx,dy,1,1,1,alpha,u0,v0);
         setv(&v[vi+1],dx+dw,dy,1,1,1,alpha,u1,v0);
         setv(&v[vi+2],dx+dw,dy+dh,1,1,1,alpha,u1,v1);
@@ -225,17 +225,18 @@ L3_EXPORT void l3_tex_batch_verts(void *verts,void *idx,const float *entries,int
 }
 
 static void unpack_rgba(uint32_t c,float alpha_scale,float *r,float *g,float *b,float *a) {
-    *a=(float)((c>>24)&255)/255.0f;
+    int aa=(int)((c>>24)&255);
     *r=(float)((c>>16)&255)/255.0f;
     *g=(float)((c>>8)&255)/255.0f;
     *b=(float)(c&255)/255.0f;
-    if(alpha_scale<1.0f)*a=(float)iround(*a*255.0f*alpha_scale)/255.0f;
+    if(alpha_scale<1.0f) aa=(int)((double)aa*alpha_scale);
+    *a=(float)aa/255.0f;
 }
-static uint32_t mix_color(uint32_t a,uint32_t b,float t) {
-    t=clampf(t,0,1);
+static uint32_t mix_color(uint32_t a,uint32_t b,double t) {
+    if(t<0)t=0;if(t>1)t=1;
     int ar=(a>>16)&255,ag=(a>>8)&255,ab=a&255,aa=(a>>24)&255;
     int br=(b>>16)&255,bg=(b>>8)&255,bb=b&255,ba=(b>>24)&255;
-    int r=iround(ar+(br-ar)*t),g=iround(ag+(bg-ag)*t),bl=iround(ab+(bb-ab)*t),al=iround(aa+(ba-aa)*t);
+    int r=(int)(ar+(br-ar)*t),g=(int)(ag+(bg-ag)*t),bl=(int)(ab+(bb-ab)*t),al=(int)(aa+(ba-aa)*t);
     return ((uint32_t)(al&255)<<24)|((uint32_t)(r&255)<<16)|((uint32_t)(g&255)<<8)|(uint32_t)(bl&255);
 }
 static void grad_rect(L3Vertex *v,double x,double y,double w,double h,uint32_t c1,uint32_t c2,int dir,float alpha_scale) {

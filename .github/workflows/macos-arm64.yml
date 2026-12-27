@@ -409,7 +409,7 @@ jobs:
           test -n "$CLI_BIN"
           chmod +x "$CLI_BIN"
           file "$CLI_BIN"
-          lipo -verify_arch arm64 "$CLI_BIN"
+          lipo "$CLI_BIN" -verify_arch arm64
           "$CLI_BIN" --help
 
       - name: Verify packaged ARM64 GUI binary
@@ -419,5 +419,5 @@ jobs:
           test -n "$GUI_BIN"
           chmod +x "$GUI_BIN"
           file "$GUI_BIN"
-          lipo -verify_arch arm64 "$GUI_BIN"
+          lipo "$GUI_BIN" -verify_arch arm64
 

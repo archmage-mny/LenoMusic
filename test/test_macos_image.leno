@@ -11,7 +11,8 @@ func main() {
     ImageMod.Image scaled = ImageMod.resize(source, 4, 4, 0)
     assert_true(scaled.w == 4 and scaled.h == 4, "pure LenoImage resize fallback failed")
 
-    Ptr[u8] png = SDL3.loadImage("images/music.png")
+    string asset = _env_or("LENO_TEST_IMAGE", "images/music.png")
+    Ptr[u8] png = SDL3.loadImage(asset)
     assert_true(png != null, "SDL3_image could not decode PNG")
     int w = _int(ffi.read_int(png, 8))
     int h = _int(ffi.read_int(png, 12))

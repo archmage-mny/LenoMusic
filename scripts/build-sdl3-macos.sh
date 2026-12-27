@@ -26,7 +26,7 @@ cmake -S "$SRC/sdl3" -B "$BUILD_ROOT/sdl3" -G Ninja \
   -DCMAKE_INSTALL_RPATH="@loader_path" \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
   -DBUILD_SHARED_LIBS=ON \
-  -DSDL_SHARED=ON -DSDL_STATIC=OFF \
+  -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_FRAMEWORK=OFF \
   -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL=ON
 cmake --build "$BUILD_ROOT/sdl3" --config Release --parallel "$JOBS"
 cmake --install "$BUILD_ROOT/sdl3" --prefix "$PREFIX"

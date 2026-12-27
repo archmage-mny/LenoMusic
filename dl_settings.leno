@@ -5,7 +5,8 @@
 //
 // 存放位置（与 cleaner_whitelist 同款）：
 //   Windows  ：%APPDATA%\LenoMusicDl\settings.json
-//   Linux/macOS：$XDG_CONFIG_HOME 或 ~/.config/LenoMusicDl/settings.json
+//   macOS    ：~/Library/Application Support/LenoMusicDl/settings.json（若设置 XDG_CONFIG_HOME 则优先用它）
+//   Linux    ：$XDG_CONFIG_HOME 或 ~/.config/LenoMusicDl/settings.json
 //   ⚠ 不放在应用目录：打包后应用目录可能是只读的、或每次运行都换个临时目录 ✓
 import dirs
 import jsons
@@ -172,11 +173,15 @@ func app_dir(): string {
         return dirs.join(_env_or("APPDATA", _tmpdir()), "LenoMusicDl")
     }
     string base = _env_or("XDG_CONFIG_HOME", "")
-    if base == "" {
-        string home = _env_or("HOME", "")
-        if home == "" { base = _tmpdir() } else { base = dirs.join(home, ".config") }
+    if base != "" {
+        return dirs.join(base, "LenoMusicDl")
     }
-    return dirs.join(base, "LenoMusicDl")
+    string home = _env_or("HOME", "")
+    if home == "" { return dirs.join(_tmpdir(), "LenoMusicDl") }
+    if _os() == "macos" {
+        return dirs.join(home, "Library", "Application Support", "LenoMusicDl")
+    }
+    return dirs.join(home, ".config", "LenoMusicDl")
 }
 
 export func store_path(): string {

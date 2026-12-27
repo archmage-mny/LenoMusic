@@ -4,7 +4,11 @@ set -euo pipefail
 
 : "${LENOLANG_ROOT:?Set LENOLANG_ROOT to a LenoLang checkout}"
 [[ "$(uname -s)" == "Darwin" ]] || { echo "This builder requires macOS" >&2; exit 1; }
-[[ "$(uname -m)" == "arm64" ]] || { echo "Expected Apple Silicon arm64, got $(uname -m)" >&2; exit 1; }
+MACOS_ARCHS="${MACOS_ARCHS:-$(uname -m)}"
+case ";$MACOS_ARCHS;" in
+  *";arm64;"*) ;;
+  *) echo "MACOS_ARCHS must include arm64 (got: $MACOS_ARCHS)" >&2; exit 1 ;;
+esac
 
 SOURCE_REF="e2f2571d541a15fed4982f6e4a3022adb643b3d7"
 git -C "$LENOLANG_ROOT" fetch --depth 1 origin "$SOURCE_REF"
@@ -12,7 +16,7 @@ git -C "$LENOLANG_ROOT" archive FETCH_HEAD build/leno_module/LenoSDL3/src | tar 
 
 MODULE_DIR="$LENOLANG_ROOT/build/leno_module/LenoSDL3"
 SRC="$MODULE_DIR/src"
-BUILD_ROOT="${TMPDIR:-/tmp}/lenomusic-sdl3-arm64"
+BUILD_ROOT="${TMPDIR:-/tmp}/lenomusic-sdl3-universal"
 PREFIX="$BUILD_ROOT/prefix"
 OUT="$MODULE_DIR/lib/mac"
 JOBS="$(sysctl -n hw.ncpu)"
@@ -21,7 +25,7 @@ mkdir -p "$BUILD_ROOT" "$PREFIX" "$OUT"
 
 cmake -S "$SRC/sdl3" -B "$BUILD_ROOT/sdl3" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DCMAKE_OSX_ARCHITECTURES="$MACOS_ARCHS" \
   -DCMAKE_INSTALL_PREFIX="$PREFIX" \
   -DCMAKE_INSTALL_RPATH="@loader_path" \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
@@ -106,4 +110,4 @@ add_mac("[native-libs.sdl3_image]", 'mac   = "lib/mac/SDL3_image.dylib"')
 p.write_text(s)
 PY
 
-echo "Built SDL3, SDL3_image and SDL3_ttf for arm64 in $OUT"
+echo "Built SDL3, SDL3_image and SDL3_ttf for architectures $MACOS_ARCHS in $OUT"

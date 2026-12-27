@@ -2,7 +2,7 @@ import "SDL3" as SDL3
 import files
 use SDL3.Font
 
-func main() {
+main() {
     assert_true(SDL3.ttfInit(), "SDL3_ttf failed to initialize")
 
     string path = SDL3.defaultCjkFont()

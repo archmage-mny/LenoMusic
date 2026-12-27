@@ -1,4 +1,4 @@
-name: macOS universal ARM64 build and runtime smoke
+name: macOS ARM64 build and runtime smoke
 
 on:
   push:
@@ -10,12 +10,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: macos-universal-${{ github.ref }}
+  group: macos-arm64-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  macos-universal:
-    runs-on: macos-15-intel
+  macos-arm64:
+    runs-on: macos-15
     timeout-minutes: 60
     env:
       MACOS_ARCHS: "arm64;x86_64"
@@ -23,11 +23,11 @@ jobs:
       - name: Checkout LenoMusic
         uses: actions/checkout@v4
 
-      - name: Verify Intel host for universal macOS cross-build
+      - name: Verify Apple Silicon host for native ARM64 runtime tests
         run: |
           set -euo pipefail
           test "$(uname -s)" = "Darwin"
-          test "$(uname -m)" = "x86_64"
+          test "$(uname -m)" = "arm64"
           echo "Target architectures: $MACOS_ARCHS"
           sw_vers
           clang --version
@@ -36,7 +36,7 @@ jobs:
         run: |
           git clone https://github.com/cheng8214/LenoLang.git "$RUNNER_TEMP/LenoLang"
 
-      - name: Build universal LenoLang compiler (ARM64 + x86_64)
+      - name: Build universal LenoLang compiler (ARM64 + x86_64), run natively on ARM64
         working-directory: ${{ runner.temp }}/LenoLang
         run: |
           set -euo pipefail
@@ -99,7 +99,7 @@ jobs:
           set -euo pipefail
           bash "$GITHUB_WORKSPACE/scripts/build-miniaudio-macos.sh"
 
-      - name: Verify every native dylib contains ARM64 and x86_64 slices
+      - name: Verify native dylibs contain ARM64 and x86_64 slices
         working-directory: ${{ runner.temp }}/LenoLang
         run: |
           set -euo pipefail
@@ -173,3 +173,40 @@ jobs:
         run: |
           set -euo pipefail
           ./build/leno "$GITHUB_WORKSPACE/musicdl.leno" --help
+
+      - name: Package standalone LenoMusic GUI for Apple Silicon
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno -p --onefile -o "$GITHUB_WORKSPACE/dist-gui-arm64" "$GITHUB_WORKSPACE/musicdl_gui.leno"
+          APP_BIN="$(find "$GITHUB_WORKSPACE/dist-gui-arm64" -maxdepth 1 -type f | head -n 1)"
+          test -n "$APP_BIN"
+          file "$APP_BIN"
+          lipo -verify_arch arm64 "$APP_BIN"
+
+      - name: Package and run standalone CLI for Apple Silicon
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno -p --onefile -o "$GITHUB_WORKSPACE/dist-cli-arm64" "$GITHUB_WORKSPACE/musicdl.leno"
+          CLI_BIN="$(find "$GITHUB_WORKSPACE/dist-cli-arm64" -maxdepth 1 -type f | head -n 1)"
+          test -n "$CLI_BIN"
+          file "$CLI_BIN"
+          lipo -verify_arch arm64 "$CLI_BIN"
+          "$CLI_BIN" --help
+
+      - name: Upload Apple Silicon GUI package
+        uses: actions/upload-artifact@v4
+        with:
+          name: LenoMusic-macos-arm64
+          path: ${{ github.workspace }}/dist-gui-arm64/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Apple Silicon CLI package
+        uses: actions/upload-artifact@v4
+        with:
+          name: LenoMusic-cli-macos-arm64
+          path: ${{ github.workspace }}/dist-cli-arm64/*
+          if-no-files-found: error
+          retention-days: 14

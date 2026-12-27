@@ -40,6 +40,15 @@ jobs:
           ./build/leno --check "$GITHUB_WORKSPACE/musicdl.leno"
           ./build/leno --check "$GITHUB_WORKSPACE/musicdl_gui.leno"
 
+      - name: Build and test SDL3 native helpers
+        working-directory: ${{ runner.temp }}/LenoLang
+        env:
+          LENOLANG_ROOT: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/scripts/build-sdl3-native.sh"
+          ./build/leno "$RUNNER_TEMP/LenoLang/build/leno_module/LenoSDL3/test/test_sdl3_native.leno"
+
       - name: Run settings regression
         working-directory: ${{ runner.temp }}/LenoLang
         run: |

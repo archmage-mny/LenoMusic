@@ -124,7 +124,7 @@ clib sdl3_image {
     Ptr[u8] IMG_Load(str8 file)
     Ptr[u8] IMG_LoadTexture(Ptr[u8] renderer, str8 file)
     bool IMG_SavePNG(Ptr[u8] surface, str8 file)
-    bool IMG_SaveJPG(Ptr[u8] surface, str8 file, int quality)
+    bool IMG_SaveJPG(Ptr[u8] surface, str8 file, i32 quality)
     Ptr[u8] IMG_LoadAnimation(str8 file)
     void IMG_FreeAnimation(Ptr[u8] animation)
 }
@@ -146,6 +146,8 @@ if 'clib sdl3_image' not in s:
     if anchor not in s:
         raise SystemExit("LenoSDL3 sdl_image.leno: import anchor not found")
     s = s.replace(anchor, bindings, 1)
+if 'use limg.Image' not in s:
+    s = s.replace('import "Image" as limg', 'import "Image" as limg\\nuse limg.Image', 1)
 
 old = '''export func load(string path): Ptr[u8] {
     var r = limg.decodeAutoFile(path)

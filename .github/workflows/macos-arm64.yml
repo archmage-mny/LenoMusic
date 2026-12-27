@@ -178,7 +178,9 @@ jobs:
           set -euo pipefail
           ./build/leno --check "$GITHUB_WORKSPACE/musicdl.leno"
           ./build/leno --check "$GITHUB_WORKSPACE/musicdl_gui.leno"
-          ./build/leno --check "$GITHUB_WORKSPACE/test/test_macos_font.leno"
+          for test in test_macos_font.leno test_macos_miniaudio.leno test_macos_image.leno test_macos_webnet.leno; do
+            ./build/leno --check "$GITHUB_WORKSPACE/test/$test"
+          done
 
       - name: Test SDL3 native helpers against reference implementations
         working-directory: ${{ runner.temp }}/LenoLang

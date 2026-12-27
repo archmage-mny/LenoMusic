@@ -23,7 +23,7 @@ IFS=';' read -r -a ARCHES <<< "$MACOS_ARCHS"
 ARCH_FLAGS=()
 for arch in "${ARCHES[@]}"; do ARCH_FLAGS+=(-arch "$arch"); done
 
-clang -dynamiclib -O2 -fPIC -fvisibility=hidden "${ARCH_FLAGS[@]}" \
+clang -dynamiclib -O2 -fPIC -fvisibility=hidden -mmacosx-version-min=11.0 "${ARCH_FLAGS[@]}" \
   -o "$OUT/miniaudio.dylib" "$SRC" \
   -framework CoreAudio -framework AudioToolbox -framework AudioUnit -framework CoreFoundation \
   -lm -pthread

@@ -6,12 +6,21 @@
 // ⚠ 会真写配置文件（用户配置目录：Windows `%APPDATA%` / Linux `$XDG_CONFIG_HOME` 下的
 //   `LenoMusicDl/settings.json`）：**测完把原值写回去**，不留痕 ✓
 //   （这也是"配置坏了不该让应用起不来"的另一面：读写必须真的经过文件系统才算测过 ✓）
+import dirs
 import "../dl_settings.leno" as cfg
 use cfg.DlSettings
 
 main() {
     print("=== 设置读写（真文件）===")
     print("   " + cfg.store_path())
+
+    // macOS 使用标准 Application Support 目录；显式设置 XDG_CONFIG_HOME 时尊重覆盖。
+    if _os() == "macos" and _env_or("XDG_CONFIG_HOME", "") == "" {
+        string home = _env_or("HOME", "")
+        if home != "" {
+            assert_eq(cfg.store_path(), dirs.join(home, "Library", "Application Support", "LenoMusicDl", "settings.json"))
+        }
+    }
 
     DlSettings keep = cfg.load()          // 先记下原来的（测完放回去 ✓）
 

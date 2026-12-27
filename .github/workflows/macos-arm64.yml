@@ -55,15 +55,15 @@ jobs:
           set -euo pipefail
           if [[ ! -x build/leno-x86_64 || ! -x build/leno-arm64 || ! -x build/leno ]]; then
             python3 - <<'PY'
-            from pathlib import Path
-            p = Path("build.sh")
-            source = p.read_text()
-            old = 'ARCH="$(uname -m 2>/dev/null || echo x86_64)"'
-            new = 'ARCH="${LENO_TARGET_ARCH:-$(uname -m 2>/dev/null || echo x86_64)}"'
-            if old not in source:
-                raise SystemExit("Could not find the macOS architecture selector in LenoLang build.sh")
-            p.write_text(source.replace(old, new, 1))
-            PY
+          from pathlib import Path
+          p = Path("build.sh")
+          source = p.read_text()
+          old = 'ARCH="$(uname -m 2>/dev/null || echo x86_64)"'
+          new = 'ARCH="${LENO_TARGET_ARCH:-$(uname -m 2>/dev/null || echo x86_64)}"'
+          if old not in source:
+              raise SystemExit("Could not find the macOS architecture selector in LenoLang build.sh")
+          p.write_text(source.replace(old, new, 1))
+          PY
             # Build the Intel slice for the packer host.
             CC=clang CFLAGS="-arch x86_64 -mmacosx-version-min=11.0" LENO_TARGET_ARCH=x86_64 ./build.sh
             cp build/leno build/leno-x86_64
@@ -103,15 +103,15 @@ jobs:
           set -euo pipefail
           if [[ ! -f build/leno_vm_macos_arm64 ]]; then
             python3 - <<'PY'
-            from pathlib import Path
-            p = Path("build_vm.sh")
-            source = p.read_text()
-            old = 'ARCH="$(uname -m 2>/dev/null || echo x86_64)"'
-            new = 'ARCH="${LENO_TARGET_ARCH:-$(uname -m 2>/dev/null || echo x86_64)}"'
-            if old not in source:
-                raise SystemExit("Could not find the macOS architecture selector in build_vm.sh")
-            p.write_text(source.replace(old, new, 1))
-            PY
+          from pathlib import Path
+          p = Path("build_vm.sh")
+          source = p.read_text()
+          old = 'ARCH="$(uname -m 2>/dev/null || echo x86_64)"'
+          new = 'ARCH="${LENO_TARGET_ARCH:-$(uname -m 2>/dev/null || echo x86_64)}"'
+          if old not in source:
+              raise SystemExit("Could not find the macOS architecture selector in build_vm.sh")
+          p.write_text(source.replace(old, new, 1))
+          PY
             CC=clang CFLAGS="-arch arm64 -mmacosx-version-min=11.0" LENO_TARGET_ARCH=arm64 ./build_vm.sh
             mv build/leno_vm build/leno_vm_macos_arm64
           else

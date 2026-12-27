@@ -147,7 +147,7 @@ if 'clib sdl3_image' not in s:
         raise SystemExit("LenoSDL3 sdl_image.leno: import anchor not found")
     s = s.replace(anchor, bindings, 1)
 if 'use limg.Image' not in s:
-    s = s.replace('import "Image" as limg', 'import "Image" as limg\\nuse limg.Image', 1)
+    s = s.replace('import "Image" as limg', 'import "Image" as limg\nuse limg.Image', 1)
 
 old = '''export func load(string path): Ptr[u8] {
     var r = limg.decodeAutoFile(path)

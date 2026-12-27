@@ -1,0 +1,7 @@
+import "Music" as Music
+
+func main() {
+    assert_true(Music.getVersion() > 0, "miniaudio dylib did not load")
+    assert_true(Music.hasVorbis(), "miniaudio was built without Vorbis support")
+    print("macOS miniaudio native smoke test passed")
+}

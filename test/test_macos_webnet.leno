@@ -1,6 +1,6 @@
 import "WebNet" as WebNet
 
-func main() {
+main() {
     string version = WebNet.version()
     assert_true(version != "", "macOS libcurl did not load")
     print("macOS libcurl smoke test passed: " + version)

@@ -5,8 +5,8 @@ set -euo pipefail
 : "${LENOLANG_ROOT:?Set LENOLANG_ROOT to a LenoLang checkout}"
 [[ "$(uname -s)" == "Darwin" ]] || { echo "This builder requires macOS" >&2; exit 1; }
 
-SOURCE_REF="e2f2571d541a15fed4982f6e4a3022adb643b3d7"
-git -C "$LENOLANG_ROOT" fetch --depth 1 origin "$SOURCE_REF"
+SOURCE_REF="f7b91be4be81138e00c53daf04db2c1ffc318661"
+git -C "$LENOLANG_ROOT" fetch origin "$SOURCE_REF"
 git -C "$LENOLANG_ROOT" archive FETCH_HEAD build/leno_module/LenoMusic/src | tar -x -C "$LENOLANG_ROOT"
 
 MODULE_DIR="$LENOLANG_ROOT/build/leno_module/LenoMusic"

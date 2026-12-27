@@ -38,7 +38,8 @@ cmake --install "$BUILD_ROOT/sdl3" --prefix "$PREFIX"
 
 cmake -S "$SRC/sdl3_image" -B "$BUILD_ROOT/sdl3_image" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DCMAKE_OSX_ARCHITECTURES="$MACOS_ARCHS" \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
   -DCMAKE_INSTALL_PREFIX="$PREFIX" \
   -DCMAKE_PREFIX_PATH="$PREFIX" \
   -DCMAKE_INSTALL_RPATH="@loader_path" \
@@ -52,7 +53,8 @@ cmake --install "$BUILD_ROOT/sdl3_image" --prefix "$PREFIX"
 
 cmake -S "$SRC/sdl3_ttf" -B "$BUILD_ROOT/sdl3_ttf" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DCMAKE_OSX_ARCHITECTURES="$MACOS_ARCHS" \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
   -DCMAKE_INSTALL_PREFIX="$PREFIX" \
   -DCMAKE_PREFIX_PATH="$PREFIX" \
   -DCMAKE_INSTALL_RPATH="@loader_path" \

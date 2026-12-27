@@ -34,7 +34,7 @@ jobs:
 
       - name: Checkout LenoLang runtime and modules
         run: |
-          git clone --depth 1 https://github.com/cheng8214/LenoLang.git "$RUNNER_TEMP/LenoLang"
+          git clone https://github.com/cheng8214/LenoLang.git "$RUNNER_TEMP/LenoLang"
 
       - name: Build LenoLang compiler for macOS ARM64
         working-directory: ${{ runner.temp }}/LenoLang

@@ -103,6 +103,8 @@ jobs:
 
       - name: Test SDL3_image and pure LenoImage fallback
         working-directory: ${{ runner.temp }}/LenoLang
+        env:
+          LENO_TEST_IMAGE: ${{ github.workspace }}/images/music.png
         run: |
           set -euo pipefail
           ./build/leno "$GITHUB_WORKSPACE/test/test_macos_image.leno"

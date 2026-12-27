@@ -324,6 +324,104 @@ new = '''    // macOS：GIF/APNG/WebP 动画由 SDL3_image 解码；逐帧上传
 s = s[:start] + new + s[end:]
 anim.write_text(s)
 
+
+# SDL3_ttf: select real macOS CJK and emoji font files. Linux font scanning paths
+# do not exist on macOS, and PingFang's on-disk location changed in recent releases.
+font = mods / "LenoSDL3/lib/sdl_font.leno"
+s = font.read_text()
+
+old = '''            case "android" {
+                cands = ["/system/fonts/NotoSansCJK-Regular.ttc", "/system/fonts/NotoColorEmoji.ttf"]
+            }
+            default {'''
+new = '''            case "android" {
+                cands = ["/system/fonts/NotoSansCJK-Regular.ttc", "/system/fonts/NotoColorEmoji.ttf"]
+            }
+            case "macos" {
+                cands = ["/System/Library/Fonts/Hiragino Sans GB.ttc",
+                         "/System/Library/Fonts/STHeiti Medium.ttc",
+                         "/System/Library/Fonts/STHeiti Light.ttc",
+                         "/System/Library/Fonts/Supplemental/Songti.ttc",
+                         "/System/Library/Fonts/Apple Color Emoji.ttc",
+                         "/System/Library/Fonts/Supplemental/AppleGothic.ttf"]
+            }
+            default {'''
+if old not in s:
+    raise SystemExit("LenoSDL3 sdl_font.leno: fallback-font OS switch anchor not found")
+s = s.replace(old, new, 1)
+
+old = '''export func defaultCjkFont(): string {
+    if _os() == "windows" { return win_font_dir() + "/msyh.ttc" }
+    // ★ Android：系统字体全在 /system/fonts 这一层平铺，而且**没有** Linux 那套'''
+new = '''export func defaultCjkFont(): string {
+    if _os() == "windows" { return win_font_dir() + "/msyh.ttc" }
+    if _os() == "macos" {
+        Array[string] cands = ["/System/Library/Fonts/Hiragino Sans GB.ttc",
+                               "/System/Library/Fonts/STHeiti Medium.ttc",
+                               "/System/Library/Fonts/STHeiti Light.ttc",
+                               "/System/Library/Fonts/Supplemental/Songti.ttc",
+                               "/Library/Fonts/Arial Unicode.ttf"]
+        string home = dirs.home_dir()
+        if home != "" { cands.add(dirs.join(home, "Library", "Fonts", "NotoSansCJK-Regular.ttc")) }
+        for cands to p { if files.exists(p) { return p } }
+        return ""
+    }
+    // ★ Android：系统字体全在 /system/fonts 这一层平铺，而且**没有** Linux 那套'''
+if old not in s:
+    raise SystemExit("LenoSDL3 sdl_font.leno: defaultCjkFont anchor not found")
+s = s.replace(old, new, 1)
+
+old = '''export func defaultCjkFontLight(): string {
+    if _os() == "windows" { return win_font_dir() + "/msyhl.ttc" }
+    return ""
+}'''
+new = '''export func defaultCjkFontLight(): string {
+    if _os() == "windows" { return win_font_dir() + "/msyhl.ttc" }
+    if _os() == "macos" {
+        Array[string] cands = ["/System/Library/Fonts/STHeiti Light.ttc",
+                               "/System/Library/Fonts/Hiragino Sans GB.ttc"]
+        for cands to p { if files.exists(p) { return p } }
+    }
+    return ""
+}'''
+if old not in s:
+    raise SystemExit("LenoSDL3 sdl_font.leno: defaultCjkFontLight anchor not found")
+s = s.replace(old, new, 1)
+
+needle = '''    // ★ Android：系统字体全部平铺在 /system/fonts，**没有** Linux 那套 /usr/share/fonts 目录树。'''
+mac_font_branch = '''    // macOS：不要沿用 Linux /usr/share/fonts 扫描路径。PingFang 在 macOS 15+
+    // 可能是按需下载字体，且私有 UI 字体格式不一定能被 FreeType 解析；
+    // Hiragino Sans GB / STHeiti 是可直接交给 SDL_ttf 的系统字体回退。
+    if _os() == "macos" {
+        Array[string] cands = ["/System/Library/Fonts/Hiragino Sans GB.ttc",
+                               "/System/Library/Fonts/STHeiti Medium.ttc",
+                               "/System/Library/Fonts/STHeiti Light.ttc",
+                               "/System/Library/Fonts/Supplemental/Songti.ttc",
+                               "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+                               "/Library/Fonts/Arial Unicode.ttf"]
+        string home = dirs.home_dir()
+        if home != "" { cands.add(dirs.join(home, "Library", "Fonts", "NotoSansCJK-Regular.ttc")) }
+        for cands to p {
+            if not files.exists(p) { continue }
+            Font cachedMac = _findCachedFont(p, ptsize, style)
+            if cachedMac.ok { return cachedMac }
+            Font fm = createFont(p, ptsize, style)
+            if fm.ok {
+                if p != cands[0] { print("[font] macOS 默认字体回退：" + p) }
+                return fm
+            }
+        }
+        print("[font] macOS 没找到可用中文字体（已试 Hiragino / STHeiti / Songti）")
+        return createFont(cands[0], ptsize, style)
+    }
+    // ★ Android：系统字体全部平铺在 /system/fonts，**没有** Linux 那套 /usr/share/fonts 目录树。'''
+if needle not in s:
+    raise SystemExit("LenoSDL3 sdl_font.leno: createFontAuto Android branch anchor not found")
+s = s.replace(needle, mac_font_branch, 1)
+
+font.write_text(s)
+print("Applied macOS system-font fallback to LenoSDL3")
+
 print("Applied macOS module fallbacks to LenoLang")
 PY
 

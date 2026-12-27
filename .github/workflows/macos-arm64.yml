@@ -1,0 +1,45 @@
+name: macOS ARM64 smoke
+
+on:
+  push:
+    branches: [feat/macos-arm64-support]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-arm64:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Checkout LenoMusic
+        uses: actions/checkout@v4
+
+      - name: Verify native Apple Silicon runner
+        run: |
+          set -euo pipefail
+          test "$(uname -s)" = "Darwin"
+          test "$(uname -m)" = "arm64"
+          sw_vers
+          clang --version
+
+      - name: Checkout LenoLang runtime and modules
+        run: |
+          git clone --depth 1 https://github.com/cheng8214/LenoLang.git "$RUNNER_TEMP/LenoLang"
+
+      - name: Build LenoLang compiler for macOS ARM64
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build.sh
+          test -x build/leno
+          file build/leno
+          ./build/leno --version
+
+      - name: Compile and run LenoMusic CLI help
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno "$GITHUB_WORKSPACE/musicdl.leno" --help

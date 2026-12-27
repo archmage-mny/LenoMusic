@@ -1,21 +1,21 @@
-import "sdl_font.leno" as FontMod
+import "SDL3" as SDL3
 import files
-use FontMod.Font
+use SDL3.Font
 
 func main() {
-    assert_true(FontMod.ttfInit(), "SDL3_ttf failed to initialize")
+    assert_true(SDL3.ttfInit(), "SDL3_ttf failed to initialize")
 
-    string path = FontMod.defaultCjkFont()
+    string path = SDL3.defaultCjkFont()
     assert_true(path != "", "macOS default CJK font path was not found")
     assert_true(files.exists(path), "macOS default CJK font file does not exist: " + path)
 
-    Font font = FontMod.createFontAuto(16.0)
+    Font font = SDL3.createFontAuto(16.0)
     assert_true(font.ok, "SDL3_ttf could not open the selected macOS system font")
 
     var[float,float](w, h) = font.measureString("中文字体测试")
     assert_true(w > 0 and h > 0, "CJK glyph measurement failed")
 
     font.close()
-    FontMod.ttfQuit()
+    SDL3.ttfQuit()
     print("macOS SDL3_ttf system-font smoke test passed: " + path)
 }

@@ -1,4 +1,4 @@
-name: macOS ARM64 smoke
+name: macOS universal ARM64 build and runtime smoke
 
 on:
   push:
@@ -10,22 +10,25 @@ permissions:
   contents: read
 
 concurrency:
-  group: macos-arm64-${{ github.ref }}
+  group: macos-universal-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  macos-arm64:
-    runs-on: macos-15
+  macos-universal:
+    runs-on: macos-15-intel
     timeout-minutes: 60
+    env:
+      MACOS_ARCHS: "arm64;x86_64"
     steps:
       - name: Checkout LenoMusic
         uses: actions/checkout@v4
 
-      - name: Verify native Apple Silicon runner
+      - name: Verify Intel host for universal macOS cross-build
         run: |
           set -euo pipefail
           test "$(uname -s)" = "Darwin"
-          test "$(uname -m)" = "arm64"
+          test "$(uname -m)" = "x86_64"
+          echo "Target architectures: $MACOS_ARCHS"
           sw_vers
           clang --version
 
@@ -73,6 +76,20 @@ jobs:
         run: |
           set -euo pipefail
           bash "$GITHUB_WORKSPACE/scripts/build-miniaudio-macos.sh"
+
+      - name: Verify every native dylib contains ARM64 and x86_64 slices
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          for lib in \
+            build/leno_module/LenoSDL3/lib/mac/SDL3.dylib \
+            build/leno_module/LenoSDL3/lib/mac/SDL3_image.dylib \
+            build/leno_module/LenoSDL3/lib/mac/SDL3_ttf.dylib \
+            build/leno_module/LenoSDL3/lib/mac/sdl3_native.dylib \
+            build/leno_module/LenoMusic/lib/mac/miniaudio.dylib; do
+            lipo -verify_arch arm64 x86_64 "$lib"
+            lipo -info "$lib"
+          done
 
       - name: Static-check CLI and GUI entrypoints
         working-directory: ${{ runner.temp }}/LenoLang

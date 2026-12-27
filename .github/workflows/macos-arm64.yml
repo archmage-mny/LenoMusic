@@ -16,7 +16,7 @@ concurrency:
 jobs:
   macos-arm64:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout LenoMusic
         uses: actions/checkout@v4
@@ -42,6 +42,38 @@ jobs:
           file build/leno
           ./build/leno --version
 
+      - name: Patch LenoLang modules for macOS
+        working-directory: ${{ runner.temp }}/LenoLang
+        env:
+          LENOLANG_ROOT: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/scripts/patch-lenolang-macos.sh"
+
+      - name: Build SDL3, SDL3_image and SDL3_ttf
+        working-directory: ${{ runner.temp }}/LenoLang
+        env:
+          LENOLANG_ROOT: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/scripts/build-sdl3-macos.sh"
+
+      - name: Build SDL3 native helpers
+        working-directory: ${{ runner.temp }}/LenoLang
+        env:
+          LENOLANG_ROOT: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/scripts/build-sdl3-native.sh"
+
+      - name: Build miniaudio backend
+        working-directory: ${{ runner.temp }}/LenoLang
+        env:
+          LENOLANG_ROOT: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/scripts/build-miniaudio-macos.sh"
+
       - name: Static-check CLI and GUI entrypoints
         working-directory: ${{ runner.temp }}/LenoLang
         run: |
@@ -49,13 +81,10 @@ jobs:
           ./build/leno --check "$GITHUB_WORKSPACE/musicdl.leno"
           ./build/leno --check "$GITHUB_WORKSPACE/musicdl_gui.leno"
 
-      - name: Build and test SDL3 native helpers
+      - name: Test SDL3 native helpers against reference implementations
         working-directory: ${{ runner.temp }}/LenoLang
-        env:
-          LENOLANG_ROOT: ${{ runner.temp }}/LenoLang
         run: |
           set -euo pipefail
-          bash "$GITHUB_WORKSPACE/scripts/build-sdl3-native.sh"
           ./build/leno "$RUNNER_TEMP/LenoLang/build/leno_module/LenoSDL3/test/test_sdl3_native.leno"
           for test in bench_native_rr.leno bench_native_verts.leno; do
             output="$(./build/leno "$RUNNER_TEMP/LenoLang/build/leno_module/LenoSDL3/test/$test")"
@@ -66,14 +95,31 @@ jobs:
             fi
           done
 
-      - name: Build and test miniaudio backend
+      - name: Test miniaudio native backend
         working-directory: ${{ runner.temp }}/LenoLang
-        env:
-          LENOLANG_ROOT: ${{ runner.temp }}/LenoLang
         run: |
           set -euo pipefail
-          bash "$GITHUB_WORKSPACE/scripts/build-miniaudio-macos.sh"
           ./build/leno "$GITHUB_WORKSPACE/test/test_macos_miniaudio.leno"
+
+      - name: Test SDL3_image and pure LenoImage fallback
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno "$GITHUB_WORKSPACE/test/test_macos_image.leno"
+
+      - name: Test system libcurl backend
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno "$GITHUB_WORKSPACE/test/test_macos_webnet.leno"
+
+      - name: Test pure LenoCrypto fallback
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          for test in test_crypto_vectors.leno test_crypto_extra.leno test_crypto_extra2.leno test_crypto_extra3.leno test_crypto_extra4.leno test_password_hash.leno; do
+            ./build/leno "$RUNNER_TEMP/LenoLang/build/leno_module/LenoCrypto/test/$test"
+          done
 
       - name: Run macOS settings path regression
         working-directory: ${{ runner.temp }}/LenoLang

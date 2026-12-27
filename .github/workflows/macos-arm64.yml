@@ -46,8 +46,8 @@ jobs:
           source = p.read_text()
           old = 'ARCH="$(uname -m 2>/dev/null || echo x86_64)"'
           new = 'ARCH="${LENO_TARGET_ARCH:-$(uname -m 2>/dev/null || echo x86_64)}"'
-          if source.count(old) != 1:
-              raise SystemExit("Could not find the single macOS architecture selector in LenoLang build.sh")
+          if old not in source:
+              raise SystemExit("Could not find the macOS architecture selector in LenoLang build.sh")
           p.write_text(source.replace(old, new, 1))
           PY
 

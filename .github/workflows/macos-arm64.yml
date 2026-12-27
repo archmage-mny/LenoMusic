@@ -35,6 +35,8 @@ jobs:
       - name: Checkout LenoLang runtime and modules
         run: |
           git clone https://github.com/cheng8214/LenoLang.git "$RUNNER_TEMP/LenoLang"
+          git -C "$RUNNER_TEMP/LenoLang" checkout ee9b9206bbb18e5f9393cb0a820cadd384e934e8
+          git -C "$RUNNER_TEMP/LenoLang" rev-parse HEAD
 
       - name: Build universal LenoLang compiler (ARM64 + x86_64), run natively on ARM64
         working-directory: ${{ runner.temp }}/LenoLang
@@ -51,11 +53,11 @@ jobs:
           p.write_text(source.replace(old, new, 1))
           PY
 
-          # Build the native x86_64 slice for runtime tests on this Intel runner.
+          # Cross-compile the Intel slice; runtime tests execute the ARM64 slice on this M1 runner.
           CC=clang CFLAGS="-arch x86_64 -mmacosx-version-min=11.0" LENO_TARGET_ARCH=x86_64 ./build.sh
           cp build/leno build/leno-x86_64
 
-          # Cross-compile the Apple Silicon slice using LenoLang's ARM64 FFI backend.
+          # Build the native Apple Silicon slice using LenoLang's ARM64 FFI backend.
           CC=clang CFLAGS="-arch arm64 -mmacosx-version-min=11.0" LENO_TARGET_ARCH=arm64 ./build.sh
           cp build/leno build/leno-arm64
 
@@ -65,7 +67,7 @@ jobs:
           lipo -create build/leno-x86_64 build/leno-arm64 -output build/leno
           lipo -verify_arch arm64 x86_64 build/leno
           file build/leno
-          ./build/leno --version
+          arch -arm64 ./build/leno --version
 
       - name: Patch LenoLang modules for macOS
         working-directory: ${{ runner.temp }}/LenoLang
@@ -119,6 +121,7 @@ jobs:
           set -euo pipefail
           ./build/leno --check "$GITHUB_WORKSPACE/musicdl.leno"
           ./build/leno --check "$GITHUB_WORKSPACE/musicdl_gui.leno"
+          ./build/leno --check "$GITHUB_WORKSPACE/test/test_macos_font.leno"
 
       - name: Test SDL3 native helpers against reference implementations
         working-directory: ${{ runner.temp }}/LenoLang
@@ -147,6 +150,12 @@ jobs:
         run: |
           set -euo pipefail
           ./build/leno "$GITHUB_WORKSPACE/test/test_macos_image.leno"
+
+      - name: Test SDL3_ttf system CJK font fallback
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno "$GITHUB_WORKSPACE/test/test_macos_font.leno"
 
       - name: Test system libcurl backend
         working-directory: ${{ runner.temp }}/LenoLang

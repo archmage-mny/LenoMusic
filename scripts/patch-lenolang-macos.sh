@@ -361,8 +361,10 @@ new = '''export func defaultCjkFont(): string {
                                "/System/Library/Fonts/STHeiti Light.ttc",
                                "/System/Library/Fonts/Supplemental/Songti.ttc",
                                "/Library/Fonts/Arial Unicode.ttf"]
-        string home = dirs.home_dir()
-        if home != "" { cands.add(dirs.join(home, "Library", "Fonts", "NotoSansCJK-Regular.ttc")) }
+        var h = _env("HOME")
+        if h is string => home {
+            if home != "" { cands.add(dirs.join(home, "Library", "Fonts", "NotoSansCJK-Regular.ttc")) }
+        }
         for cands to p { if files.exists(p) { return p } }
         return ""
     }
@@ -399,8 +401,10 @@ mac_font_branch = '''    // macOS：不要沿用 Linux /usr/share/fonts 扫描�
                                "/System/Library/Fonts/Supplemental/Songti.ttc",
                                "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
                                "/Library/Fonts/Arial Unicode.ttf"]
-        string home = dirs.home_dir()
-        if home != "" { cands.add(dirs.join(home, "Library", "Fonts", "NotoSansCJK-Regular.ttc")) }
+        var h = _env("HOME")
+        if h is string => home {
+            if home != "" { cands.add(dirs.join(home, "Library", "Fonts", "NotoSansCJK-Regular.ttc")) }
+        }
         for cands to p {
             if not files.exists(p) { continue }
             Font cachedMac = _findCachedFont(p, ptsize, style)

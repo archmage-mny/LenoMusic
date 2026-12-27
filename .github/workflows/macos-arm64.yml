@@ -1,4 +1,4 @@
-name: macOS ARM64 build and runtime smoke
+name: macOS ARM64 cross-build and native runtime validation
 
 on:
   push:
@@ -14,8 +14,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  macos-arm64:
-    runs-on: macos-26
+  macos-arm64-cross-build:
+    name: Cross-build ARM64 artifacts on Intel macOS
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       MACOS_ARCHS: "arm64;x86_64"
@@ -23,11 +24,11 @@ jobs:
       - name: Checkout LenoMusic
         uses: actions/checkout@v4
 
-      - name: Verify Apple Silicon host for native ARM64 runtime tests
+      - name: Verify Intel macOS host for ARM64 cross-build
         run: |
           set -euo pipefail
           test "$(uname -s)" = "Darwin"
-          test "$(uname -m)" = "arm64"
+          test "$(uname -m)" = "x86_64"
           echo "Target architectures: $MACOS_ARCHS"
           sw_vers
           clang --version
@@ -38,7 +39,7 @@ jobs:
           git -C "$RUNNER_TEMP/LenoLang" checkout ee9b9206bbb18e5f9393cb0a820cadd384e934e8
           git -C "$RUNNER_TEMP/LenoLang" rev-parse HEAD
 
-      - name: Build universal LenoLang compiler (ARM64 + x86_64), run natively on ARM64
+      - name: Build universal LenoLang compiler for host and ARM64
         working-directory: ${{ runner.temp }}/LenoLang
         run: |
           set -euo pipefail
@@ -53,11 +54,11 @@ jobs:
           p.write_text(source.replace(old, new, 1))
           PY
 
-          # Cross-compile the Intel slice; runtime tests execute the ARM64 slice on this M1 runner.
+          # Build the Intel slice for the packer host.
           CC=clang CFLAGS="-arch x86_64 -mmacosx-version-min=11.0" LENO_TARGET_ARCH=x86_64 ./build.sh
           cp build/leno build/leno-x86_64
 
-          # Build the native Apple Silicon slice using LenoLang's ARM64 FFI backend.
+          # Cross-compile the Apple Silicon slice using LenoLang's ARM64 FFI backend.
           CC=clang CFLAGS="-arch arm64 -mmacosx-version-min=11.0" LENO_TARGET_ARCH=arm64 ./build.sh
           cp build/leno build/leno-arm64
 
@@ -67,8 +68,26 @@ jobs:
           lipo -create build/leno-x86_64 build/leno-arm64 -output build/leno
           lipo -verify_arch arm64 x86_64 build/leno
           file build/leno
-          arch -arm64 ./build/leno --version
+          arch -x86_64 ./build/leno --version
 
+      - name: Cross-build ARM64 LenoLang VM base for pack-target
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("build_vm.sh")
+          source = p.read_text()
+          old = 'ARCH="$(uname -m 2>/dev/null || echo x86_64)"'
+          new = 'ARCH="${LENO_TARGET_ARCH:-$(uname -m 2>/dev/null || echo x86_64)}"'
+          if old not in source:
+              raise SystemExit("Could not find the macOS architecture selector in build_vm.sh")
+          p.write_text(source.replace(old, new, 1))
+          PY
+          CC=clang CFLAGS="-arch arm64 -mmacosx-version-min=11.0" LENO_TARGET_ARCH=arm64 ./build_vm.sh
+          mv build/leno_vm build/leno_vm_macos_arm64
+          file build/leno_vm_macos_arm64
+          lipo -verify_arch arm64 build/leno_vm_macos_arm64
       - name: Patch LenoLang modules for macOS
         working-directory: ${{ runner.temp }}/LenoLang
         env:
@@ -187,22 +206,21 @@ jobs:
         working-directory: ${{ runner.temp }}/LenoLang
         run: |
           set -euo pipefail
-          ./build/leno -p --onefile -o "$GITHUB_WORKSPACE/dist-gui-arm64" "$GITHUB_WORKSPACE/musicdl_gui.leno"
+          ./build/leno -p --onefile --pack-target=macos-arm64 -o "$GITHUB_WORKSPACE/dist-gui-arm64" "$GITHUB_WORKSPACE/musicdl_gui.leno"
           APP_BIN="$(find "$GITHUB_WORKSPACE/dist-gui-arm64" -maxdepth 1 -type f | head -n 1)"
           test -n "$APP_BIN"
           file "$APP_BIN"
           lipo -verify_arch arm64 "$APP_BIN"
 
-      - name: Package and run standalone CLI for Apple Silicon
+      - name: Package standalone CLI for Apple Silicon
         working-directory: ${{ runner.temp }}/LenoLang
         run: |
           set -euo pipefail
-          ./build/leno -p --onefile -o "$GITHUB_WORKSPACE/dist-cli-arm64" "$GITHUB_WORKSPACE/musicdl.leno"
+          ./build/leno -p --onefile --pack-target=macos-arm64 -o "$GITHUB_WORKSPACE/dist-cli-arm64" "$GITHUB_WORKSPACE/musicdl.leno"
           CLI_BIN="$(find "$GITHUB_WORKSPACE/dist-cli-arm64" -maxdepth 1 -type f | head -n 1)"
           test -n "$CLI_BIN"
           file "$CLI_BIN"
           lipo -verify_arch arm64 "$CLI_BIN"
-          "$CLI_BIN" --help
 
       - name: Upload Apple Silicon GUI package
         uses: actions/upload-artifact@v4
@@ -219,3 +237,149 @@ jobs:
           path: ${{ github.workspace }}/dist-cli-arm64/*
           if-no-files-found: error
           retention-days: 14
+
+      - name: Archive ARM64 runtime test kit
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          tar -czf "$RUNNER_TEMP/LenoLang-macos-arm64-test-kit.tar.gz" -C "$RUNNER_TEMP/LenoLang" build
+
+      - name: Upload ARM64 runtime test kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: LenoLang-macos-arm64-test-kit
+          path: ${{ runner.temp }}/LenoLang-macos-arm64-test-kit.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  macos-arm64-runtime:
+    name: Run regression suite natively on Apple Silicon
+    needs: macos-arm64-cross-build
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - name: Checkout LenoMusic
+        uses: actions/checkout@v4
+
+      - name: Download ARM64 runtime test kit
+        uses: actions/download-artifact@v4
+        with:
+          name: LenoLang-macos-arm64-test-kit
+          path: ${{ runner.temp }}
+
+      - name: Extract LenoLang toolchain and patched modules
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/LenoLang"
+          tar -xzf "$RUNNER_TEMP/LenoLang-macos-arm64-test-kit.tar.gz" -C "$RUNNER_TEMP/LenoLang"
+          chmod +x "$RUNNER_TEMP/LenoLang/build/leno" "$RUNNER_TEMP/LenoLang/build/leno_vm_macos_arm64"
+
+      - name: Download standalone ARM64 GUI package
+        uses: actions/download-artifact@v4
+        with:
+          name: LenoMusic-macos-arm64
+          path: ${{ runner.temp }}/dist-gui-arm64
+
+      - name: Download standalone ARM64 CLI package
+        uses: actions/download-artifact@v4
+        with:
+          name: LenoMusic-cli-macos-arm64
+          path: ${{ runner.temp }}/dist-cli-arm64
+
+      - name: Verify native Apple Silicon runtime and dylibs
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          test "$(uname -s)" = "Darwin"
+          test "$(uname -m)" = "arm64"
+          arch -arm64 ./build/leno --version
+          lipo -verify_arch arm64 build/leno
+          lipo -verify_arch arm64 build/leno_vm_macos_arm64
+          for lib in \
+            build/leno_module/LenoSDL3/lib/mac/SDL3.dylib \
+            build/leno_module/LenoSDL3/lib/mac/SDL3_image.dylib \
+            build/leno_module/LenoSDL3/lib/mac/SDL3_ttf.dylib \
+            build/leno_module/LenoSDL3/lib/mac/sdl3_native.dylib \
+            build/leno_module/LenoMusic/lib/mac/miniaudio.dylib; do
+            lipo -verify_arch arm64 "$lib"
+          done
+
+      - name: Test SDL3 native helpers on ARM64
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno build/leno_module/LenoSDL3/test/test_sdl3_native.leno
+          for test in bench_native_rr.leno bench_native_verts.leno; do
+            output="$(./build/leno "build/leno_module/LenoSDL3/test/$test")"
+            echo "$output"
+            if echo "$output" | grep -q "eq=false"; then
+              echo "ARM64 native helper differs from reference: $test" >&2
+              exit 1
+            fi
+          done
+
+      - name: Test miniaudio on ARM64
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno "$GITHUB_WORKSPACE/test/test_macos_miniaudio.leno"
+
+      - name: Test SDL3_image and pure LenoImage fallback on ARM64
+        working-directory: ${{ runner.temp }}/LenoLang
+        env:
+          LENO_TEST_IMAGE: ${{ github.workspace }}/images/music.png
+        run: |
+          set -euo pipefail
+          ./build/leno "$GITHUB_WORKSPACE/test/test_macos_image.leno"
+
+      - name: Test SDL3_ttf CJK fonts on ARM64
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno "$GITHUB_WORKSPACE/test/test_macos_font.leno"
+
+      - name: Test system libcurl on ARM64
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno "$GITHUB_WORKSPACE/test/test_macos_webnet.leno"
+
+      - name: Test pure LenoCrypto fallback on ARM64
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          for test in test_crypto_vectors.leno test_crypto_extra.leno test_crypto_extra2.leno test_crypto_extra3.leno test_crypto_extra4.leno test_password_hash.leno; do
+            ./build/leno "build/leno_module/LenoCrypto/test/$test"
+          done
+
+      - name: Test macOS settings paths on ARM64
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno "$GITHUB_WORKSPACE/test/test_settings.leno"
+
+      - name: Run source CLI help on ARM64
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno "$GITHUB_WORKSPACE/musicdl.leno" --help
+
+      - name: Run packaged ARM64 CLI
+        run: |
+          set -euo pipefail
+          CLI_BIN="$(find "$RUNNER_TEMP/dist-cli-arm64" -maxdepth 1 -type f | head -n 1)"
+          test -n "$CLI_BIN"
+          chmod +x "$CLI_BIN"
+          file "$CLI_BIN"
+          lipo -verify_arch arm64 "$CLI_BIN"
+          "$CLI_BIN" --help
+
+      - name: Verify packaged ARM64 GUI binary
+        run: |
+          set -euo pipefail
+          GUI_BIN="$(find "$RUNNER_TEMP/dist-gui-arm64" -maxdepth 1 -type f | head -n 1)"
+          test -n "$GUI_BIN"
+          chmod +x "$GUI_BIN"
+          file "$GUI_BIN"
+          lipo -verify_arch arm64 "$GUI_BIN"
+

@@ -49,6 +49,12 @@ jobs:
           ./build/leno --check "$GITHUB_WORKSPACE/musicdl.leno"
           ./build/leno --check "$GITHUB_WORKSPACE/musicdl_gui.leno"
 
+      - name: Run macOS settings path regression
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno "$GITHUB_WORKSPACE/test/test_settings.leno"
+
       - name: Run CLI help smoke test
         working-directory: ${{ runner.temp }}/LenoLang
         run: |

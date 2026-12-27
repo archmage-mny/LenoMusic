@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: source-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   linux-preflight:
     runs-on: ubuntu-latest
@@ -35,6 +39,12 @@ jobs:
           set -euo pipefail
           ./build/leno --check "$GITHUB_WORKSPACE/musicdl.leno"
           ./build/leno --check "$GITHUB_WORKSPACE/musicdl_gui.leno"
+
+      - name: Run settings regression
+        working-directory: ${{ runner.temp }}/LenoLang
+        run: |
+          set -euo pipefail
+          ./build/leno "$GITHUB_WORKSPACE/test/test_settings.leno"
 
       - name: Run CLI help smoke test
         working-directory: ${{ runner.temp }}/LenoLang

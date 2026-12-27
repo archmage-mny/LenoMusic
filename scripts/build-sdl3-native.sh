@@ -20,7 +20,7 @@ case "$OS" in
     IFS=';' read -r -a ARCHES <<< "$MACOS_ARCHS"
     ARCH_FLAGS=()
     for arch in "${ARCHES[@]}"; do ARCH_FLAGS+=(-arch "$arch"); done
-    clang -dynamiclib -O2 -fPIC "${ARCH_FLAGS[@]}" -o "$MODULE_DIR/lib/mac/sdl3_native.dylib" "$SRC" -lm
+    clang -dynamiclib -O2 -fPIC -mmacosx-version-min=11.0 "${ARCH_FLAGS[@]}" -o "$MODULE_DIR/lib/mac/sdl3_native.dylib" "$SRC" -lm
     python3 - "$CORE" <<'PY'
 import pathlib, sys
 p = pathlib.Path(sys.argv[1])

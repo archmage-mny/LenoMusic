@@ -224,7 +224,7 @@ L3_EXPORT void l3_tex_batch_verts(void *verts,void *idx,const float *entries,int
     }
 }
 
-static void unpack_rgba(uint32_t c,float alpha_scale,float *r,float *g,float *b,float *a) {
+static void unpack_rgba(uint32_t c,double alpha_scale,float *r,float *g,float *b,float *a) {
     int aa=(int)((c>>24)&255);
     *r=(float)((c>>16)&255)/255.0f;
     *g=(float)((c>>8)&255)/255.0f;
@@ -239,7 +239,7 @@ static uint32_t mix_color(uint32_t a,uint32_t b,double t) {
     int r=(int)(ar+(br-ar)*t),g=(int)(ag+(bg-ag)*t),bl=(int)(ab+(bb-ab)*t),al=(int)(aa+(ba-aa)*t);
     return ((uint32_t)(al&255)<<24)|((uint32_t)(r&255)<<16)|((uint32_t)(g&255)<<8)|(uint32_t)(bl&255);
 }
-static void grad_rect(L3Vertex *v,double x,double y,double w,double h,uint32_t c1,uint32_t c2,int dir,float alpha_scale) {
+static void grad_rect(L3Vertex *v,double x,double y,double w,double h,uint32_t c1,uint32_t c2,int dir,double alpha_scale) {
     float r1,g1,b1,a1,r2,g2,b2,a2;
     unpack_rgba(c1,alpha_scale,&r1,&g1,&b1,&a1); unpack_rgba(c2,alpha_scale,&r2,&g2,&b2,&a2);
     float x2=(float)(x+w),y2=(float)(y+h);
@@ -266,9 +266,9 @@ L3_EXPORT int l3_grad_rounded_quads(void *out,int maxq,double x,double y,double 
             if(qn>=maxq)return -1;
             double t0=(yy-y)/h,t1=(yy+hh-y)/h;if(t1>1)t1=1;
             uint32_t a,b;
-            if(dir==1){a=mix_color(c1,c2,(float)((rx-x)/w));b=mix_color(c1,c2,(float)((rx+rw-x)/w));}
-            else {a=mix_color(c1,c2,(float)t0);b=mix_color(c1,c2,(float)t1);}
-            grad_rect(v+qn*6,rx,yy,rw,hh,a,b,dir, (float)alpha_scale);
+            if(dir==1){a=mix_color(c1,c2,(rx-x)/w);b=mix_color(c1,c2,(rx+rw-x)/w);}
+            else {a=mix_color(c1,c2,t0);b=mix_color(c1,c2,t1);}
+            grad_rect(v+qn*6,rx,yy,rw,hh,a,b,dir,alpha_scale);
             qn++;
         }
         yy+=step;
@@ -316,7 +316,7 @@ L3_EXPORT int l3_tri_fill(void *bodyOut,void *rimOut,const double *p,int blendOk
     return 3;
 }
 L3_EXPORT void l3_grad_rect_verts(void *out,double x,double y,double w,double h,uint32_t c1,uint32_t c2,int dir,double alpha_scale) {
-    if(!out)return; grad_rect((L3Vertex*)out,x,y,w,h,c1,c2,dir,(float)alpha_scale);
+    if(!out)return; grad_rect((L3Vertex*)out,x,y,w,h,c1,c2,dir,alpha_scale);
 }
 L3_EXPORT int l3_clip_intersect(const int32_t *cur,const int32_t *rect,int32_t *out) {
     if(!cur || !rect || !out)return 0;

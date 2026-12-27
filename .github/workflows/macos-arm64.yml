@@ -16,7 +16,7 @@ concurrency:
 jobs:
   macos-arm64-cross-build:
     name: Cross-build ARM64 artifacts on Intel macOS
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       MACOS_ARCHS: "arm64;x86_64"
